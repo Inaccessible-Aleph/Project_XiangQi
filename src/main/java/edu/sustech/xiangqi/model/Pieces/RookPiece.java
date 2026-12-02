@@ -7,7 +7,7 @@ import edu.sustech.xiangqi.model.Piece;
 
 public class RookPiece extends Piece {
     public RookPiece() {
-        super("车", 5);
+        super("车", true);
     }
 
     @Override

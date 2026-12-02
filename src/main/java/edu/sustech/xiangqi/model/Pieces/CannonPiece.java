@@ -7,7 +7,7 @@ import edu.sustech.xiangqi.model.Piece;
 
 public class CannonPiece extends Piece {
     public CannonPiece() {
-        super("炮", 6);
+        super("炮", true);
     }
 
     @Override

@@ -7,7 +7,7 @@ import edu.sustech.xiangqi.model.Piece;
 
 public class ElephantPiece extends Piece {
     public ElephantPiece() {
-        super("相", 3);
+        super("相", true);
     }
 
     @Override
@@ -18,8 +18,6 @@ public class ElephantPiece extends Piece {
         // 塞象眼判断
         int eyeRow = (fromRow + toRow) / 2;
         int eyeCol = (fromCol + toCol) / 2;
-        if (board.getPieceAt(eyeRow, eyeCol) != null) return false;
-
-        return true;
+        return board.getPieceAt(eyeRow, eyeCol) == null;
     }
 }

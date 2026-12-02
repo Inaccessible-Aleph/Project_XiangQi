@@ -5,12 +5,10 @@ package edu.sustech.xiangqi.model;
 public abstract class Piece {
     private final String name;
     private final boolean isRed;
-    private final int pieceType;
 
-    protected Piece(String name, int pieceType) {
+    protected Piece(String name, boolean isRed) {
         this.name = name;
-        this.isRed = pieceType > 0;
-        this.pieceType = pieceType;
+        this.isRed = isRed;
     }
 
     public String getName() {
@@ -19,10 +17,6 @@ public abstract class Piece {
 
     public boolean isRed() {
         return isRed;
-    }
-
-    public int getPieceType() {
-        return pieceType;
     }
 
     /**

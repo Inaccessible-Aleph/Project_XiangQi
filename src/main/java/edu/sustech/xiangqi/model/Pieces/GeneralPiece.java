@@ -7,7 +7,7 @@ import edu.sustech.xiangqi.model.Piece;
 
 public class GeneralPiece extends Piece {
     public GeneralPiece() {
-        super("帅", 1);
+        super("帅", true);
     }
 
     @Override
@@ -17,8 +17,6 @@ public class GeneralPiece extends Piece {
         if (!((row == 1 && col == 0) || (row == 0 && col == 1))) {
             return false;
         }
-
-        //TODO:facing generals
 
         if (toCol < 3 || toCol > 5) {
             return false;

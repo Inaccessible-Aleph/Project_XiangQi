@@ -7,7 +7,7 @@ import edu.sustech.xiangqi.model.Piece;
 
 public class HorsePieceB extends Piece {
     public HorsePieceB() {
-        super("马", -4);
+        super("马", false);
     }
 
     @Override
@@ -21,11 +21,10 @@ public class HorsePieceB extends Piece {
 
         if (row == 2) {
             int legRow = fromRow + (toRow > fromRow ? 1 : -1);
-            if (board.getPieceAt(legRow, fromCol) != null) return false;
+            return board.getPieceAt(legRow, fromCol) == null;
         } else {
             int legCol = fromCol + (toCol > fromCol ? 1 : -1);
-            if (board.getPieceAt(fromRow, legCol) != null) return false;
+            return board.getPieceAt(fromRow, legCol) == null;
         }
-        return true;
     }
 }

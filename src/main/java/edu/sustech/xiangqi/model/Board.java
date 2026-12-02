@@ -57,6 +57,64 @@ public class Board {
     }
     private boolean isRedTurn = true;
 
+    // 检查指定颜色的将帅是否被将军
+    public boolean isKingInCheck(boolean isRedKing) {
+        // 1. 找到己方将帅的位置
+        int[] myKingPos = findKingPos(isRedKing);
+        int kingRow = myKingPos[0], kingCol = myKingPos[1];
+
+        if (kingRow == -1) return true; // 己方将帅都没了，判定为被将军
+
+        // 2. 遍历全盘，看敌方棋子能不能打到己方将帅
+        for (int r = 0; r < ROWS; r++) {
+            for (int c = 0; c < COLS; c++) {
+                Piece enemy = getPieceAt(r, c);
+                // 如果是敌方棋子，且能走到己方将帅的位置（这里顺便过滤了敌方将帅的飞将，因为敌方将帅canMove走不到己方九宫格）
+                if (enemy != null && enemy.isRed() != isRedKing) {
+                    if (enemy.canMove(this, r, c, kingRow, kingCol)) {
+                        return true;
+                    }
+                }
+            }
+        }
+
+        // 3. 额外注意：飞将（老将照面）规则
+        int[] enemyKingPos = findKingPos(!isRedKing);
+        int enemyKingRow = enemyKingPos[0], enemyKingCol = enemyKingPos[1];
+
+        // 只有当敌方老将存在，且双方在同一列时才需要判断飞将
+        if (enemyKingRow != -1 && kingCol == enemyKingCol) {
+            int minRow = Math.min(kingRow, enemyKingRow);
+            int maxRow = Math.max(kingRow, enemyKingRow);
+            for (int r = minRow + 1; r < maxRow; r++) {
+                if (getPieceAt(r, kingCol) != null) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        return false;
+    }
+
+    // 辅助方法：只遍历九宫格寻找将帅坐标
+    // 返回 int[]{row, col}，如果没找到返回 {-1, -1}
+    private int[] findKingPos(boolean isRed) {
+        int startRow = isRed ? 7 : 0;
+        int endRow = isRed ? 9 : 2;
+
+        for (int r = startRow; r <= endRow; r++) {
+            for (int c = 3; c <= 5; c++) {
+                Piece p = getPieceAt(r, c);
+                if (p != null && p.isRed() == isRed &&
+                        (p instanceof GeneralPiece || p instanceof GeneralPieceB)) {
+                    return new int[]{r, c};
+                }
+            }
+        }
+        return new int[]{-1, -1};
+    }
+
     public Piece getPieceAt(int row, int col) {
         if (!isInside(row, col)) {
             return null;
@@ -92,7 +150,21 @@ public class Board {
             return false;
         }
 
-        // TODO: 检查走完后己方将帅是否安全
+        // ================= 开始试走 =================
+        // 1. 模拟落子
+        Piece tmp = pieces[toRow][toCol];
+        pieces[toRow][toCol] = piece;
+        pieces[fromRow][fromCol] = null;
+
+        // 2. 检查走完这步后，己方是否被将军（送将）
+        boolean isRed = piece.isRed();
+        if (isKingInCheck(isRed)) {
+            // 3. 如果被将军，说明这步棋不合法，撤销走子
+            pieces[toRow][toCol] = tmp;
+            pieces[fromRow][fromCol] = piece;
+            return false;
+        }
+        // ================= 试走结束，确认安全 =================
 
         pieces[fromRow][fromCol] = null;
         pieces[toRow][toCol] = piece;
