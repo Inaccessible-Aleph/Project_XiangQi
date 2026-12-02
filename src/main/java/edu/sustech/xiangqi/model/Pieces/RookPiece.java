@@ -1,13 +1,12 @@
 package edu.sustech.xiangqi.model.Pieces;
 
-// 红车
-
 import edu.sustech.xiangqi.model.Board;
 import edu.sustech.xiangqi.model.Piece;
 
+// 车：直线任意格，途中不可有子（走法颜色无关）
 public class RookPiece extends Piece {
-    public RookPiece() {
-        super("车", true);
+    public RookPiece(boolean isRed) {
+        super("车", isRed);
     }
 
     @Override
@@ -27,7 +26,6 @@ public class RookPiece extends Piece {
                 if (board.getPieceAt(r, fromCol) != null) return false;
             }
         }
-
         return true;
     }
 }
