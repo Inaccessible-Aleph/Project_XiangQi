@@ -21,6 +21,7 @@ public abstract class Piece {
 
     /**
      * 判断本棋子的局部走法是否合法
+     *
      * @return 是否可以移动
      */
     public abstract boolean canMove(Board board, int fromRow, int fromCol, int toRow, int toCol);

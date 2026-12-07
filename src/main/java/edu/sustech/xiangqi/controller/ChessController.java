@@ -58,7 +58,7 @@ public class   ChessController extends MouseAdapter {
         }
 
         // 移动失败时保留选择，用户可以继续选择其他落点
-        if (board.tryMove(selectedRow, selectedCol, row, col)) {
+        if (board.tryMove(selectedRow, selectedCol, row, col) == Board.MoveResult.INVALID) {
             clearSelection();
         }
     }

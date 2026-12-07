@@ -13,3 +13,9 @@ build/
 *.log
 .DS_Store
 Thumbs.db
+
+# ---- saves ----
+users.properties
+
+# ---- agent ----
+/agent_work/
