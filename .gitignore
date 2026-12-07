@@ -16,3 +16,6 @@ Thumbs.db
 
 # ---- saves ----
 users.properties
+
+# ---- agent ----
+/agent_work/
