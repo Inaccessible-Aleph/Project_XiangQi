@@ -4,8 +4,10 @@ import edu.sustech.xiangqi.model.Board;
 import edu.sustech.xiangqi.model.Piece;
 
 import javax.swing.JPanel;
+import java.awt.AlphaComposite;
 import java.awt.BasicStroke;
 import java.awt.Color;
+import java.awt.Composite;
 import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.FontMetrics;
@@ -14,17 +16,26 @@ import java.awt.Graphics2D;
 import java.awt.Point;
 import java.awt.RenderingHints;
 
-// 绘制棋盘、棋子和选中效果
+// 绘制棋盘、棋子、选中效果、拖动中的棋子与状态文字
 public final class BoardPanel extends JPanel {
     private static final long serialVersionUID = 1L;
     private static final int CELL_SIZE = 52;
     private static final int MARGIN = 36;
     private static final int PIECE_RADIUS = 21;
-    private static final int HIT_RADIUS = 23;
 
     private final Board board;
     private int highlightedRow = -1;
     private int highlightedCol = -1;
+
+    // 拖动中的棋子（在鼠标位置绘制，原格暂不绘制）
+    private boolean dragging;
+    private int dragFromRow = -1;
+    private int dragFromCol = -1;
+    private int dragX;
+    private int dragY;
+
+    // 棋盘下方的状态文字（轮到谁走、将军、胜负）
+    private String statusText = "";
 
     public BoardPanel(Board board) {
         this.board = board;
@@ -34,20 +45,24 @@ public final class BoardPanel extends JPanel {
                 MARGIN * 2 + CELL_SIZE * (Board.ROWS - 1)));
     }
 
-    // 返回交叉点坐标
+    /**
+     * 返回点击位置最近的交叉点（col, row）。
+     * 只要落在棋盘范围内就按“就近吸附”处理，不再要求鼠标必须离交叉点足够近，
+     * 这样点在棋子边缘、两格之间或者手抖了一点都不会被判为“没点到”。
+     * 点击落在棋盘外时返回 null。
+     */
     public Point getIntersectionAt(int x, int y) {
         int col = (int) Math.round((x - MARGIN) / (double) CELL_SIZE);
         int row = (int) Math.round((y - MARGIN) / (double) CELL_SIZE);
         if (!board.isInside(row, col)) {
             return null;
         }
-
-        int dx = x - screenX(col);
-        int dy = y - screenY(row);
-        if (dx * dx + dy * dy > HIT_RADIUS * HIT_RADIUS) {
-            return null;
-        }
         return new Point(col, row);
+    }
+
+    /** 交叉点的屏幕坐标，供控制器/测试换算鼠标位置。 */
+    public Point screenPositionOf(int row, int col) {
+        return new Point(screenX(col), screenY(row));
     }
 
     public void showSelection(int row, int col) {
@@ -57,6 +72,39 @@ public final class BoardPanel extends JPanel {
         repaint();
     }
 
+    public void beginDrag(int row, int col, int x, int y) {
+        dragging = true;
+        dragFromRow = row;
+        dragFromCol = col;
+        dragX = x;
+        dragY = y;
+
+        repaint();
+    }
+
+    public void updateDrag(int x, int y) {
+        dragX = x;
+        dragY = y;
+
+        repaint();
+    }
+
+    public void endDrag() {
+        dragging = false;
+
+        repaint();
+    }
+
+    public void setStatus(String text) {
+        statusText = text == null ? "" : text;
+
+        repaint();
+    }
+
+    public String getStatus() {
+        return statusText;
+    }
+
     @Override
     protected void paintComponent(Graphics graphics) {
         super.paintComponent(graphics);
@@ -64,6 +112,8 @@ public final class BoardPanel extends JPanel {
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         drawBoard(g);
         drawPieces(g);
+        drawDraggedPiece(g);
+        drawStatus(g);
         g.dispose();
     }
 
@@ -102,6 +152,9 @@ public final class BoardPanel extends JPanel {
                 if (piece == null) {
                     continue;
                 }
+                if (dragging && row == dragFromRow && col == dragFromCol) {
+                    continue;   // 正在拖动的棋子画在鼠标位置
+                }
 
                 int x = screenX(col);
                 int y = screenY(row);
@@ -111,17 +164,49 @@ public final class BoardPanel extends JPanel {
                     int radius = PIECE_RADIUS + 5;
                     g.drawOval(x - radius, y - radius, radius * 2, radius * 2);
                 }
-
-                g.setColor(new Color(255, 248, 228));
-                g.fillOval(x - PIECE_RADIUS, y - PIECE_RADIUS, PIECE_RADIUS * 2, PIECE_RADIUS * 2);
-                g.setColor(new Color(120, 79, 45));
-                g.setStroke(new BasicStroke(2));
-                g.drawOval(x - PIECE_RADIUS, y - PIECE_RADIUS, PIECE_RADIUS * 2, PIECE_RADIUS * 2);
-                g.setColor(piece.isRed() ? new Color(177, 43, 39) : new Color(43, 43, 43));
-                g.setFont(new Font(Font.SERIF, Font.BOLD, 28));
-                drawCenteredText(g, piece.getName(), x, y);
+                drawPiece(g, piece, x, y);
             }
         }
+    }
+
+    private void drawDraggedPiece(Graphics2D g) {
+        if (!dragging) {
+            return;
+        }
+        Piece piece = board.getPieceAt(dragFromRow, dragFromCol);
+        if (piece == null) {
+            return;
+        }
+
+        Composite old = g.getComposite();
+        g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.9f));
+        g.setColor(new Color(0, 0, 0, 40));
+        g.fillOval(dragX - PIECE_RADIUS + 3, dragY - PIECE_RADIUS + 4,
+                PIECE_RADIUS * 2, PIECE_RADIUS * 2);
+        drawPiece(g, piece, dragX, dragY);
+        g.setComposite(old);
+    }
+
+    private void drawPiece(Graphics2D g, Piece piece, int x, int y) {
+        g.setColor(new Color(255, 248, 228));
+        g.fillOval(x - PIECE_RADIUS, y - PIECE_RADIUS, PIECE_RADIUS * 2, PIECE_RADIUS * 2);
+        g.setColor(new Color(120, 79, 45));
+        g.setStroke(new BasicStroke(2));
+        g.drawOval(x - PIECE_RADIUS, y - PIECE_RADIUS, PIECE_RADIUS * 2, PIECE_RADIUS * 2);
+        g.setColor(piece.isRed() ? new Color(177, 43, 39) : new Color(43, 43, 43));
+        g.setFont(new Font(Font.SERIF, Font.BOLD, 28));
+        drawCenteredText(g, piece.getName(), x, y);
+    }
+
+    private void drawStatus(Graphics2D g) {
+        if (statusText.isEmpty()) {
+            return;
+        }
+        g.setFont(new Font(Font.SERIF, Font.BOLD, 22));
+        g.setColor(new Color(96, 62, 30));
+        int centerX = (screenX(0) + screenX(Board.COLS - 1)) / 2;
+        int y = screenY(Board.ROWS - 1) + 50;
+        drawCenteredText(g, statusText, centerX, y);
     }
 
     private void drawGridLine(Graphics2D g, int fromRow, int fromCol, int toRow, int toCol) {

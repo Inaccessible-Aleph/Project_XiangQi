@@ -22,6 +22,7 @@ public class Main {
             ChessFrame frame = new ChessFrame(board);
             ChessController controller = new ChessController(board, frame.getBoardPanel());
             frame.getBoardPanel().addMouseListener(controller);
+            frame.getBoardPanel().addMouseMotionListener(controller); // 拖动行棋需要
             frame.setVisible(true);
         });
     }
