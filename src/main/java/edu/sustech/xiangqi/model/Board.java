@@ -59,36 +59,42 @@ public class Board {
     private boolean isRedTurn = true;
 
     // 检查指定颜色的将帅是否被将军
+    // 注意：这里不再借用敌方棋子的 canMove 去“反推”直线攻击，而是直接按几何关系判定。
+    //       canMove 只用于马、兵这两种“走法 == 攻击方式”的棋子，避免飞将这类特殊规则被漏掉。
     public boolean isKingInCheck(boolean isRedKing) {
         int[] kingPos = findKingPos(isRedKing);
+        if (kingPos == null) {
+            return true; // 将帅不在盘上（残局 FEN，或已经被吃），视为无法脱困
+        }
         int kingRow = kingPos[0], kingCol = kingPos[1];
-        if (kingRow == -1) return true; // 己方将帅已失，视为被将军（负局）
 
-        // 1. 沿上下左右四条射线扫描：第一个能打到将的敌子即构成将军。
-        //    覆盖车/炮/飞将三类直线攻击：
-        //    - 第一个无障碍直面上的敌子若是车（或将，此时即照面），其 canMove 直达将位；
-        //    - 若中间隔了一个炮架，射线上的第二个敌子若是炮，canMove 判定成立。
+        // 1. 四条直线：车、炮，以及“飞将”（将帅照面）
         int[][] straight = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
         for (int[] d : straight) {
+            int blockers = 0; // 从将位出发已经遇到的阻挡子个数
             for (int r = kingRow + d[0], c = kingCol + d[1]; isInside(r, c); r += d[0], c += d[1]) {
                 Piece p = getPieceAt(r, c);
-                if (p == null) continue;          // 空格直接穿过
-                if (p.isRed() != isRedKing && p.canMove(this, r, c, kingRow, kingCol)) {
-                    return true;                  // 首个阻挡子即为能打到将的敌子
-                }
-                break;                            // 已被阻挡，该方向结束（炮的情况由下一轮循环承接）
-            }
-            // 再扫一遍找“隔一个炮架的敌炮”：跳过第一个阻挡子，看第二个阻挡子
-            boolean seenScreen = false;
-            for (int r = kingRow + d[0], c = kingCol + d[1]; isInside(r, c); r += d[0], c += d[1]) {
-                if (getPieceAt(r, c) == null) continue;
-                if (!seenScreen) {
-                    seenScreen = true;
+                if (p == null) continue; // 空格直接穿过
+
+                boolean enemy = p.isRed() != isRedKing;
+
+                if (blockers == 0) {
+                    // 第一个遇到的子：车可以直接打到将位；敌方将帅则构成“照面”（同列无遮挡）
+                    if (enemy) {
+                        if (p instanceof RookPiece) return true;
+                        if (p instanceof GeneralPiece) {
+                            boolean sameFile = (c == kingCol);            // 同一纵线且中间无子 → 飞将
+                            boolean adjacent = Math.abs(r - kingRow) + Math.abs(c - kingCol) == 1;
+                            if (sameFile || adjacent) return true;
+                        }
+                    }
+                    blockers = 1; // 不论敌我，这个子都可能当炮架
                     continue;
-                }        // 第一个子：当炮架
-                Piece p = getPieceAt(r, c);                              // 第二个子：只有炮能隔着打
-                if (p.isRed() != isRedKing && p.canMove(this, r, c, kingRow, kingCol)) return true;
-                break;
+                }
+
+                // 中间恰好隔了一个子：此时只有炮能打到将位（第二个子若是车等已被挡住）
+                if (enemy && p instanceof CannonPiece) return true;
+                break; // 第二个子之后，车被挡、炮的炮架也超过一个，不必再看
             }
         }
 
@@ -102,37 +108,31 @@ public class Board {
             }
         }
 
-        // 3. 将的 6 个相邻位上的敌兵：过河横行、前进方向同样交给 SoldierPiece.canMove
-        for (int r = kingRow - 1; r <= kingRow + 1; r++) {
-            for (int c = kingCol - 1; c <= kingCol + 1; c++) {
-                if (r == kingRow && c == kingCol) continue;
-                if (Math.abs(r - kingRow) + Math.abs(c - kingCol) > 1) continue; // 只查十字相邻
-                Piece p = getPieceAt(r, c);
-                if (p != null && p.isRed() != isRedKing && p.canMove(this, r, c, kingRow, kingCol)) {
-                    return true;
-                }
+        // 3. 十字相邻 4 格上的敌兵：过河横行、前进方向同样交给 SoldierPiece.canMove
+        int[][] pawnDelta = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+        for (int[] d : pawnDelta) {
+            int r = kingRow + d[0], c = kingCol + d[1];
+            Piece p = getPieceAt(r, c);
+            if (p != null && p.isRed() != isRedKing && p.canMove(this, r, c, kingRow, kingCol)) {
+                return true;
             }
         }
 
-        return false; // 注：照面（飞将）已由第 1 步射线扫描覆盖，无需单独判断
+        return false;
     }
 
-    // 辅助方法：只遍历九宫格寻找将帅坐标
-    // 返回 int[]{row, col}，如果没找到返回 {-1, -1}
+    // 辅助方法：在整张棋盘上寻找将帅坐标（不再只扫九宫，避免自定义残局/九宫外的帅漏找）
+    // 返回 int[]{row, col}，如果没找到返回 null
     private int[] findKingPos(boolean isRed) {
-        int startRow = isRed ? 7 : 0;
-        int endRow = isRed ? 9 : 2;
-
-        for (int r = startRow; r <= endRow; r++) {
-            for (int c = 3; c <= 5; c++) {
-                Piece p = getPieceAt(r, c);
-                if (p != null && p.isRed() == isRed &&
-                        (p instanceof GeneralPiece)) {
+        for (int r = 0; r < ROWS; r++) {
+            for (int c = 0; c < COLS; c++) {
+                Piece p = pieces[r][c];
+                if (p instanceof GeneralPiece && p.isRed() == isRed) {
                     return new int[]{r, c};
                 }
             }
         }
-        return new int[]{-1, -1};
+        return null;
     }
 
     public Piece getPieceAt(int row, int col) {
@@ -142,10 +142,11 @@ public class Board {
         return pieces[row][col];
     }
 
-    public enum MoveResult {INVALID, MOVED, CHECK, CHECKMATE}
+    public enum MoveResult {INVALID, MOVED, CHECK, CHECKMATE, STALEMATE}
 
     /**
      * 纯校验：规则合法且走完不被将军；不改棋盘、不切回合。
+     * 将帅不允许被直接吃掉（终局由 tryMove 返回 CHECKMATE 表示）。
      */
     public boolean isLegalMove(int fromRow, int fromCol, int toRow, int toCol) {
         if (!isInside(fromRow, fromCol) || !isInside(toRow, toCol)) return false;
@@ -153,18 +154,24 @@ public class Board {
 
         Piece p = getPieceAt(fromRow, fromCol);
         if (p == null) return false;
-        if (!p.canMove(this, fromRow, fromCol, toRow, toCol)) return false;
 
         Piece targetPiece = getPieceAt(toRow, toCol);
-        if (targetPiece != null && targetPiece.isRed() == p.isRed()) return false;
+        if (targetPiece != null) {
+            if (targetPiece.isRed() == p.isRed()) return false;       // 不能吃己方棋子
+            if (targetPiece instanceof GeneralPiece) return false;    // 将帅不作为可吃目标
+        }
+
+        if (!p.canMove(this, fromRow, fromCol, toRow, toCol)) return false;
 
         // 模拟落子 -> 判将 -> 原地回退
         pieces[toRow][toCol] = p;
         pieces[fromRow][fromCol] = null;
-        boolean selfChecked = isKingInCheck(p.isRed());   // 注意：用移动方的阵营，不要用字段 isRed
-        pieces[fromRow][fromCol] = p;
-        pieces[toRow][toCol] = targetPiece;
-        return !selfChecked;
+        try {
+            return !isKingInCheck(p.isRed());   // 注意：用移动方的阵营，不要用字段 isRed
+        } finally {
+            pieces[fromRow][fromCol] = p;
+            pieces[toRow][toCol] = targetPiece;
+        }
     }
 
     /**
@@ -176,24 +183,43 @@ public class Board {
         isRedTurn = !isRedTurn;
     }
 
+    /**
+     * 提交着法，并给出落子后对手的状态：
+     * INVALID 非法；MOVED 正常；CHECK 将军；CHECKMATE 将死；STALEMATE 困毙（无子可动，亦判负）。
+     */
     public MoveResult tryMove(int fromRow, int fromCol, int toRow, int toCol) {
+        if (!isInside(fromRow, fromCol) || !isInside(toRow, toCol)) return MoveResult.INVALID; // 先挡越界
         Piece p = pieces[fromRow][fromCol];
         if (p == null || p.isRed() != isRedTurn) return MoveResult.INVALID;             // 回合校验只留在公开入口
         if (!isLegalMove(fromRow, fromCol, toRow, toCol)) return MoveResult.INVALID;
+
         applyMove(fromRow, fromCol, toRow, toCol);
-        return MoveResult.MOVED;
+
+        // 此时 isRedTurn 已经切换到对手
+        boolean opponentInCheck = isKingInCheck(isRedTurn);
+        if (!hasAnyLegalMove(isRedTurn)) {
+            return opponentInCheck ? MoveResult.CHECKMATE : MoveResult.STALEMATE;
+        }
+        return opponentInCheck ? MoveResult.CHECK : MoveResult.MOVED;
     }
 
     /**
      * 指定一方是否存在至少一个合法着法。用 isLegalMove，无需回退，也无需篡改 isRedTurn。
+     * 先按“目标格必须为空或是敌子”做剪枝，避免每个着法都做一次模拟。
      */
     private boolean hasAnyLegalMove(boolean side) {
         for (int r = 0; r < ROWS; r++) {
             for (int c = 0; c < COLS; c++) {
-                Piece p = getPieceAt(r, c);
+                Piece p = pieces[r][c];
                 if (p == null || p.isRed() != side) continue;
                 for (int tr = 0; tr < ROWS; tr++) {
                     for (int tc = 0; tc < COLS; tc++) {
+                        if (tr == r && tc == c) continue;
+                        Piece target = pieces[tr][tc];
+                        if (target != null
+                                && (target.isRed() == side || target instanceof GeneralPiece)) {
+                            continue; // 同色子、将帅都不是可选目标
+                        }
                         if (isLegalMove(r, c, tr, tc)) return true;
                     }
                 }
