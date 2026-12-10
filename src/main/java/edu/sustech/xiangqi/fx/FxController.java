@@ -68,9 +68,9 @@ public final class FxController {
             selectedRow = row;
             selectedCol = col;
             legalChoices = BoardBridge.legalMovesFrom(board, row, col);
+            render(false);
             view.statusLabel.setText(legalChoices.isEmpty()
                     ? "该棋子当前无合法走法" : "已选中" + clicked.getName() + "，可走 " + legalChoices.size() + " 格");
-            render(false);
             return;
         }
 

@@ -13,7 +13,7 @@
     <properties>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
-        <maven.compiler.release>26</maven.compiler.release>
+        <maven.compiler.release>25</maven.compiler.release>
         <javafx.version>26.0.2</javafx.version>
         <!-- Swing 入口 -->
         <swing.main.class>edu.sustech.xiangqi.Main</swing.main.class>
@@ -37,7 +37,7 @@
                 <version>3.13.0</version>
             </plugin>
 
-            <!-- mvn javafx:run -->
+            <!-- mvn javafx:run 启动 JavaFX 版 -->
             <plugin>
                 <groupId>org.openjfx</groupId>
                 <artifactId>javafx-maven-plugin</artifactId>
