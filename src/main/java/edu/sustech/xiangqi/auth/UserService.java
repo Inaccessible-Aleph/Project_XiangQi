@@ -10,6 +10,9 @@ public class UserService {
 
     // 注册：检查重名 + 写入文件
     public boolean register(String username, String password) {
+        if (username == null || !username.matches("[\\p{L}\\p{N}_-]{1,32}") || password == null || password.isEmpty()) {
+            return false;
+        }
         Properties props = new Properties();
         File file = new File(FILE_PATH);
 
