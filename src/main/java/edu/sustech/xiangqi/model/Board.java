@@ -58,6 +58,20 @@ public class Board {
 
     private boolean isRedTurn = true;
 
+    // 返回当前是否轮到红方行棋
+    public boolean isRedTurn() {
+        return isRedTurn;
+    }
+
+    // 重置为初始开局并切回红先
+    public void reset() {
+        for (Piece[] row : pieces) {
+            java.util.Arrays.fill(row, null);
+        }
+        initializePieces();
+        isRedTurn = true;
+    }
+
     // 检查指定颜色的将帅是否被将军
     // 注意：这里不再借用敌方棋子的 canMove 去“反推”直线攻击，而是直接按几何关系判定。
     //       canMove 只用于马、兵这两种“走法 == 攻击方式”的棋子，避免飞将这类特殊规则被漏掉。
@@ -270,27 +284,43 @@ public class Board {
      * 从 FEN 串重建棋盘，覆盖当前 pieces 与 isRedTurn。
      */
     public void loadFromFEN(String fen) {
-        for (Piece[] row : pieces) java.util.Arrays.fill(row, null);
-
+        if (fen == null || fen.isBlank()) {
+            throw new IllegalArgumentException("FEN 不能为空");
+        }
         String[] parts = fen.trim().split("\\s+");
-        String[] rows = parts[0].split("/");
+        String[] rows = parts[0].split("/", -1);
         if (rows.length != ROWS) {
             throw new IllegalArgumentException("行数不符: 期望 " + ROWS + ", 实际 " + rows.length);
         }
+        // 先解析到临时数组，全部校验通过后再原子提交，防止损坏的 FEN 半途清空原棋盘
+        Piece[][] parsed = new Piece[ROWS][COLS];
         for (int r = 0; r < ROWS; r++) {
             int c = 0;
             for (char ch : rows[r].toCharArray()) {
-                if (Character.isDigit(ch)) {
-                    c += ch - '0';                       // 数字代表连续空格
+                if (ch >= '1' && ch <= '9') {
+                    c += ch - '0';
                 } else {
                     if (c >= COLS) throw new IllegalArgumentException("列越界 at row " + r);
-                    pieces[r][c] = charToPiece(ch);
+                    parsed[r][c] = charToPiece(ch);
                     c++;
                 }
             }
             if (c != COLS) throw new IllegalArgumentException("该行宽不符 at row " + r);
         }
-        if (parts.length > 1) isRedTurn = parts[1].equalsIgnoreCase("w");
+        boolean nextRedTurn = true;
+        if (parts.length > 1) {
+            if (parts[1].equalsIgnoreCase("w") || parts[1].equalsIgnoreCase("r")) {
+                nextRedTurn = true;
+            } else if (parts[1].equalsIgnoreCase("b")) {
+                nextRedTurn = false;
+            } else {
+                throw new IllegalArgumentException("非法回合标记: " + parts[1]);
+            }
+        }
+        for (int r = 0; r < ROWS; r++) {
+            System.arraycopy(parsed[r], 0, pieces[r], 0, COLS);
+        }
+        isRedTurn = nextRedTurn;
     }
 
     private static Piece charToPiece(char ch) {
@@ -300,9 +330,9 @@ public class Board {
                 return new GeneralPiece(red);
             case 'a':
                 return new AdvisorPiece(red);
-            case 'e':
+            case 'e', 'b':
                 return new ElephantPiece(red);
-            case 'h':
+            case 'h', 'n':
                 return new HorsePiece(red);
             case 'r':
                 return new RookPiece(red);

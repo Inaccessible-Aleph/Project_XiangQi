@@ -43,7 +43,7 @@ public class   ChessController extends MouseAdapter {
 
         Piece clickedPiece = board.getPieceAt(row, col);
         if (selectedRow == -1) {
-            if (clickedPiece != null) {
+            if (clickedPiece != null && clickedPiece.isRed() == board.isRedTurn()) {
                 select(row, col);
             }
             return;
@@ -57,9 +57,11 @@ public class   ChessController extends MouseAdapter {
             return;
         }
 
-        // 移动失败时保留选择，用户可以继续选择其他落点
-        if (board.tryMove(selectedRow, selectedCol, row, col) == Board.MoveResult.INVALID) {
+        // 移动成功时清除选中并重绘；移动失败时保留选中，用户可以继续选择其他落点
+        Board.MoveResult result = board.tryMove(selectedRow, selectedCol, row, col);
+        if (result != Board.MoveResult.INVALID) {
             clearSelection();
+            boardPanel.repaint();
         }
     }
 
